@@ -924,10 +924,25 @@ def run_pymodules_install(ctx, arch, modules, project_dir=None,
                 "changes / workarounds."
             )
 
+            # Patch (zoelevana fork): stock pip rejects Android-tagged
+            # wheels unless told the target platform, so pass the same
+            # --platform / --python-version flags the dry-run resolver uses.
+            _platform_args = ""
+            try:
+                _tags = PyProjectRecipe.get_wheel_platform_tags(arch.arch, ctx)
+                _args = ["--platform={}".format(_t) for _t in _tags]
+                _hp = Recipe.get_recipe("hostpython3", ctx)
+                _args.extend(["--python-version", _hp.version])
+                _platform_args = " " + " ".join(_args)
+            except Exception:
+                pass
+
             shprint(sh.bash, '-c', (
                 "venv/bin/pip " +
                 "install -v --target '{0}' --no-deps -r requirements.txt"
-            ).format(ctx.get_site_packages_dir(arch).replace("'", "'\"'\"'")),
+                "{1}"
+            ).format(ctx.get_site_packages_dir(arch).replace("'", "'\"'\"'"),
+                     _platform_args),
                     _env=copy.copy(env))
 
         # Afterwards, run setup.py if present:
